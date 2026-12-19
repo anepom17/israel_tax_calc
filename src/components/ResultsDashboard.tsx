@@ -7,6 +7,8 @@ import { TaxChart } from './TaxChart';
 import { ResultsCard } from './ResultsCard';
 import { FormSection } from './FormSection';
 import { TaxCategoryBadge } from './TaxCategoryBadge';
+import { SupportBlock } from './SupportBlock';
+import { BITUAH_LEUMI } from '../constants/bituahLeumi';
 
 type Props = {
   state: TaxInput;
@@ -34,10 +36,23 @@ export const ResultsDashboard: React.FC<Props> = ({ state, result }) => {
       ? state.revenue - totalTaxYearly
       : null;
 
+  const hasRevenue = state.revenue > 0;
+  const isBelowMinBase = bituahLeumi !== null && grossIncome / 12 < BITUAH_LEUMI.minIncome;
+
   return (
     <section className="space-y-4">
       {/* KEY METRICS CARDS */}
       <FormSection title="Итоговые показатели" variant="results">
+        {!hasRevenue && (
+          <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center">
+            <p className="text-base font-semibold text-slate-900">Введите годовой оборот</p>
+            <p className="mt-1 text-xs text-slate-600">
+              Здесь появятся чистый доход, общий налог и эффективная ставка.
+            </p>
+          </div>
+        )}
+        {hasRevenue && (
+        <>
         <div className="grid gap-3 sm:grid-cols-2">
           <ResultsCard
             label="Чистый доход (годовой)"
@@ -81,8 +96,13 @@ export const ResultsDashboard: React.FC<Props> = ({ state, result }) => {
         </div>
 
         {/* ADDITIONAL INFO */}
-        {state.revenue > 0 && (
           <div className="mt-4 space-y-2 text-sm">
+            {isBelowMinBase && (
+              <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Доход ниже минимальной базы ({formatShekel(BITUAH_LEUMI.minIncome)} ₪/мес), поэтому
+                Битуах леуми и мас бриют посчитаны как минимальный взнос.
+              </div>
+            )}
             {vat && vat.netVat < 0 && (
               <div className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">
                 <p className="text-xs font-medium">Возмещение НДС от налоговой:</p>
@@ -95,8 +115,11 @@ export const ResultsDashboard: React.FC<Props> = ({ state, result }) => {
               </div>
             )}
           </div>
+        </>
         )}
       </FormSection>
+
+      {hasRevenue && <SupportBlock />}
 
       {/* TAX BREAKDOWN BY CATEGORY */}
       {grossIncome > 0 && (

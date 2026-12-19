@@ -1,0 +1,130 @@
+{
+  "name": "tax.nepom.net feedback",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tax-feedback",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://tax.nepom.net"
+        }
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? {};\nconst str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');\n\nconst type = str(body.type, 20);\nconst email = str(body.email, 254);\nconst message = str(body.message, 2000);\nconst page = str(body.page, 300);\nconst website = str(body.website, 100);\n\nconst allowedTypes = ['feedback', 'bug', 'partnership', 'notify'];\nconst typeLabels = {\n  feedback: 'Отзыв',\n  bug: 'Ошибка в расчёте',\n  partnership: 'Сотрудничество',\n  notify: 'Сообщить о поддержке',\n};\n\nconst emailOk = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);\nconst lengthOk =\n  typeof body.message !== 'string' || body.message.length <= 2000;\nconst messageOk = type === 'notify' || message.length > 0;\n\nconst valid =\n  website === '' &&\n  allowedTypes.includes(type) &&\n  emailOk &&\n  lengthOk &&\n  messageOk;\n\n// Таблицы выполняют ячейки, начинающиеся с = + - @, как формулы\nconst safe = (v) => (/^[=+\\-@]/.test(v) ? \"'\" + v : v);\n\nreturn [{\n  json: {\n    valid,\n    date: new Date().toISOString(),\n    type: typeLabels[type] ?? type,\n    email: safe(email),\n    message: safe(message),\n    page: safe(page),\n  },\n}];"
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000002",
+      "name": "Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000003",
+      "name": "Respond 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Validate').item.json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000004",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [660, 0]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Feedback"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Дата": "={{ $('Validate').item.json.date }}",
+            "Тип": "={{ $('Validate').item.json.type }}",
+            "Email": "={{ $('Validate').item.json.email }}",
+            "Сообщение": "={{ $('Validate').item.json.message }}",
+            "Страница": "={{ $('Validate').item.json.page }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000005",
+      "name": "Append to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [880, -100]
+    },
+    {
+      "parameters": {
+        "chatId": "PASTE_TELEGRAM_CHAT_ID",
+        "text": "=tax.nepom.net: {{ $('Validate').item.json.type }}\nОт: {{ $('Validate').item.json.email }}\n\n{{ $('Validate').item.json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a1f0c001-0000-4000-8000-000000000006",
+      "name": "Notify Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1100, -100]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Validate", "type": "main", "index": 0 }]] },
+    "Validate": { "main": [[{ "node": "Respond 200", "type": "main", "index": 0 }]] },
+    "Respond 200": { "main": [[{ "node": "Valid?", "type": "main", "index": 0 }]] },
+    "Valid?": { "main": [[{ "node": "Append to Sheet", "type": "main", "index": 0 }], []] },
+    "Append to Sheet": { "main": [[{ "node": "Notify Telegram", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}

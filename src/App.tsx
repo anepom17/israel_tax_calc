@@ -1,9 +1,14 @@
-import React, { useMemo, useReducer, useState } from 'react';
+import React, { useEffect, useMemo, useReducer, useState } from 'react';
 import { BusinessType, type TaxInput } from './types';
 import { calculateNetIncome } from './calculators/netIncomeCalc';
 import { InputForm } from './components/InputForm';
 import { ResultsDashboard } from './components/ResultsDashboard';
 import { YishuvInfoDrawer } from './components/YishuvInfoDrawer';
+import { HowItWorks } from './components/HowItWorks';
+import { AboutAuthor } from './components/AboutAuthor';
+import { track } from './lib/analytics';
+
+const CALCULATE_FLAG = 'calculate_tracked';
 
 type Action =
   | { type: 'SET_REVENUE'; value: number }
@@ -82,6 +87,23 @@ const App: React.FC = () => {
 
   const result = useMemo(() => calculateNetIncome(state), [state]);
 
+  // Событие calculate: один раз за сессию, через секунду после ввода оборота.
+  const hasRevenue = state.revenue > 0;
+  const businessType = state.businessType;
+  useEffect(() => {
+    if (!hasRevenue) return;
+    const timer = window.setTimeout(() => {
+      try {
+        if (sessionStorage.getItem(CALCULATE_FLAG)) return;
+        sessionStorage.setItem(CALCULATE_FLAG, '1');
+      } catch {
+        return;
+      }
+      track('calculate', { businessType });
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [hasRevenue, businessType]);
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-slate-50 to-blue-50 text-slate-900">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8 lg:py-10">
@@ -115,8 +137,11 @@ const App: React.FC = () => {
           </div>
         </div>
 
+        <HowItWorks />
+        <AboutAuthor />
+
         {/* FOOTER */}
-        <footer className="mt-12 border-t border-slate-200 pt-6 text-xs text-slate-500 sm:text-sm">
+        <footer className="mt-6 border-t border-slate-200 pt-6 text-xs text-slate-500 sm:text-sm">
           <div className="rounded-lg bg-amber-50 px-4 py-3 sm:px-6 sm:py-4">
             <p className="mb-2">
               <strong>⚠️ Важно:</strong> Данный калькулятор предназначен исключительно для ознакомительных целей и

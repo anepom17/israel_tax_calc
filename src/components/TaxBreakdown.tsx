@@ -3,6 +3,7 @@ import type { TaxInput, TaxResult } from '../types';
 import { BusinessType } from '../types';
 import { VAT } from '../constants/vatRates';
 import { formatShekel } from '../utils/format';
+import { track } from '../lib/analytics';
 
 type Props = {
   state: TaxInput;
@@ -25,7 +26,12 @@ export const TaxBreakdown: React.FC<Props> = ({ state, result }) => {
 
   return (
     <section className="rounded-xl bg-white p-4 shadow-md">
-      <details className="group">
+      <details
+        className="group"
+        onToggle={(e) => {
+          if (e.target === e.currentTarget && e.currentTarget.open) track('breakdown_open');
+        }}
+      >
         <summary className="flex cursor-pointer items-center justify-between font-semibold text-slate-900 hover:text-blue-600">
           <span>📊 Детальная разбивка налогов</span>
           <span className="text-sm transition-transform group-open:rotate-180">▼</span>
