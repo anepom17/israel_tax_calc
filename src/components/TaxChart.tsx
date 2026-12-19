@@ -1,131 +1,94 @@
 import React from 'react';
 import type { TaxInput, TaxResult } from '../types';
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-  BarChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Bar,
-} from 'recharts';
+import { formatShekel } from '../utils/format';
 
 type Props = {
   state: TaxInput;
   result: TaxResult;
 };
 
+type Part = {
+  name: string;
+  value: number;
+  /** Цвет закреплён за категорией и не зависит от того, какие части показаны. */
+  color: string;
+};
+
 export const TaxChart: React.FC<Props> = ({ result }) => {
-  const taxParts = [
+  if (!result.grossIncome) {
+    return null;
+  }
+
+  const allParts: Part[] = [
+    { name: 'Чистый доход', value: result.netIncomeYearly, color: '#257de0' },
+    { name: 'Подоходный налог', value: result.incomeTax?.totalIncomeTax ?? 0, color: '#f47230' },
+    { name: 'Битуах леуми', value: result.bituahLeumi?.totalBituahLeumi ?? 0, color: '#00b894' },
+    { name: 'Мас бриют', value: result.bituahLeumi?.totalMasBriut ?? 0, color: '#f2a600' },
+    { name: 'НДС', value: result.vat?.netVat ?? 0, color: '#ee7fac' },
+    { name: 'Пенсия', value: result.pension?.pensionContribution ?? 0, color: '#008a17' },
+    { name: 'Керен иштальмут', value: result.pension?.kerenContribution ?? 0, color: '#6a4ce2' },
     {
-      name: 'Подоходный налог',
-      value: result.incomeTax?.totalIncomeTax ?? 0,
-    },
-    {
-      name: 'Битуах Леуми',
-      value: result.bituahLeumi?.totalBituahLeumi ?? 0,
-    },
-    {
-      name: 'Мас бриют',
-      value: result.bituahLeumi?.totalMasBriut ?? 0,
-    },
-    {
-      name: 'НДС',
-      value: result.vat?.netVat ?? 0,
-    },
-    {
-      name: 'Пенсия',
-      value: result.pension?.pensionContribution ?? 0,
-    },
-    {
-      name: 'Керен иштальмут',
-      value: result.pension?.kerenContribution ?? 0,
-    },
-    {
-      name: 'Корпоративный+дивиденды',
+      name: 'Налог на прибыль и дивиденды',
       value:
         (result.corporate?.corporateTax ?? 0) +
         (result.corporate?.dividendTax ?? 0) +
         (result.corporate?.masYesefOnDividends ?? 0),
+      color: '#ec4647',
     },
   ];
 
-  const COLORS = ['#1e3a5f', '#3b82f6', '#6366f1', '#0ea5e9', '#10b981', '#059669', '#f97316'];
+  // Отрицательные и нулевые части (например, убыток или возврат НДС) в долях не показываются.
+  const parts = allParts.filter((part) => part.value > 0);
+  const total = parts.reduce((sum, part) => sum + part.value, 0);
 
-  const gross = result.grossIncome;
-  const afterBL =
-    gross - (result.bituahLeumi?.totalBituahLeumi ?? 0) - (result.bituahLeumi?.totalMasBriut ?? 0);
-  const afterIncomeTax = afterBL - (result.incomeTax?.totalIncomeTax ?? 0);
-  const afterVat = afterIncomeTax - (result.vat?.netVat ?? 0);
-  const pensionKerenYearly =
-    (result.pension?.pensionContribution ?? 0) + (result.pension?.kerenContribution ?? 0);
-  const afterPensionKeren = afterVat - pensionKerenYearly;
-
-  const waterfall = [
-    { name: 'Брутто', value: gross },
-    { name: 'После БЛ+МБ', value: afterBL },
-    { name: 'После מס הכנסה', value: afterIncomeTax },
-    { name: 'После НДС', value: afterVat },
-    ...(pensionKerenYearly > 0
-      ? [{ name: 'После пенсии и керен', value: afterPensionKeren }]
-      : []),
-    { name: 'Нетто', value: result.netIncomeYearly },
-  ];
-
-  if (!gross) {
+  if (total <= 0) {
     return null;
   }
+
+  const share = (value: number): string => `${((value / total) * 100).toFixed(1)}%`;
 
   return (
     <section className="rounded-xl bg-white p-4 shadow-md">
       <details className="group">
         <summary className="flex cursor-pointer items-center justify-between font-semibold text-slate-900 hover:text-blue-600">
-          <span>📈 Визуализация налоговой нагрузки</span>
+          <span>📈 Куда уходит доход</span>
           <span className="text-sm transition-transform group-open:rotate-180">▼</span>
         </summary>
-        <div className="mt-4 grid gap-4 text-xs lg:grid-cols-2">
-          <div className="h-52">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={taxParts}
-                dataKey="value"
-                cx="50%"
-                cy="50%"
-                outerRadius={70}
-                label={(entry) =>
-                  entry.value > 0
-                    ? `${entry.name}: ${((entry.value / gross) * 100).toFixed(0)}%`
-                    : ''
-                }
-              >
-                {taxParts.map((entry, index) => (
-                  <Cell key={entry.name} fill={COLORS[index % COLORS.length] as string} />
-                ))}
-              </Pie>
-              <Tooltip />
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="h-52">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={waterfall}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="value" fill="#3b82f6" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+
+        <div className="mt-4">
+          <div
+            className="flex h-4 w-full gap-0.5 overflow-hidden rounded"
+            role="img"
+            aria-label={parts.map((part) => `${part.name}: ${share(part.value)}`).join(', ')}
+          >
+            {parts.map((part) => (
+              <div
+                key={part.name}
+                title={`${part.name}: ${formatShekel(part.value)} ₪ (${share(part.value)})`}
+                style={{ flexGrow: part.value, flexBasis: 0, minWidth: 2, backgroundColor: part.color }}
+              />
+            ))}
+          </div>
+
+          <ul className="mt-3 space-y-1.5 text-xs">
+            {parts.map((part) => (
+              <li key={part.name} className="flex items-center gap-2">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-sm"
+                  style={{ backgroundColor: part.color }}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 text-slate-700">{part.name}</span>
+                <span className="whitespace-nowrap font-semibold tabular-nums text-slate-900">
+                  {formatShekel(part.value)} ₪
+                </span>
+                <span className="w-12 text-right tabular-nums text-slate-500">{share(part.value)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-[11px] text-slate-500">Суммы за год, доли от их общей суммы.</p>
         </div>
       </details>
     </section>
   );
 };
-
