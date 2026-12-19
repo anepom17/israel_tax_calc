@@ -140,22 +140,6 @@ const App: React.FC = () => {
         <HowItWorks />
         <AboutAuthor />
 
-        {/* FOOTER */}
-        <footer className="mt-6 border-t border-slate-200 pt-6 text-xs text-slate-500 sm:text-sm">
-          <div className="rounded-lg bg-amber-50 px-4 py-3 sm:px-6 sm:py-4">
-            <p className="mb-2">
-              <strong>⚠️ Важно:</strong> Данный калькулятор предназначен исключительно для ознакомительных целей и
-              предварительной оценки.
-            </p>
-            <p>
-              Он не заменяет профессиональную консультацию бухгалтера (רואה חשבון) или налогового
-              консультанта (יועץ מס). Фактический расчёт налогов может отличаться в зависимости от
-              индивидуальных обстоятельств, применения специальных льгот и интерпретации закона
-              налоговыми органами.
-            </p>
-          </div>
-        </footer>
-
         {/* YISHUV INFO DRAWER */}
         <YishuvInfoDrawer open={isYishuvInfoOpen} onClose={() => setYishuvInfoOpen(false)} />
       </div>
